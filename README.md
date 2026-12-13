@@ -29,6 +29,15 @@ Check the measured rate and drops. Disconnect and restore the AP to test
 `reconnecting` and recalibration. `no_signal` means no usable frames;
 check that the gateway answers pings and that the link uses OFDM.
 
+If gateway replies are intermittent, run the viewer with `--probe-from`
+followed by the computer's LAN IPv4 address. With both devices on the
+same private /24, the viewer sends 20 short UDP packets per second to
+the node on port 49320 until the viewer exits. Allow local network access
+if macOS asks. The `udp` counter counts received test packets, not CSI
+frames. A rising counter with `no_signal` points to the radio capture
+path; zero suggests checking network permissions, addressing or isolation.
+The node includes its LAN `ip` in USB records while connected.
+
 ## Serial protocol
 
 115200 8N1. Ignore boot text. During `setup` send byte `W`, two unsigned

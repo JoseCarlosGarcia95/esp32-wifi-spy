@@ -7,6 +7,7 @@
 #include "esp_wifi.h"
 #include "nvs_flash.h"
 #include "ping/ping_sock.h"
+#include "lwip/sockets.h"
 #include "motion.h"
 
 typedef struct {
@@ -18,6 +19,8 @@ typedef struct {
 static QueueHandle_t frames, links;
 static atomic_uint drops;
 static unsigned seq, node;
+static esp_ip4_addr_t local_ip;
+static unsigned probes;
 
 static uint64_t now(void) { return esp_timer_get_time() / 1000; }
 
@@ -25,6 +28,8 @@ static void emit(const char *state, const motion_t *m, int rssi, uint64_t ms) {
     printf("{\"v\":1,\"node\":\"%06x\",\"sensor\":\"csi\",\"seq\":%u,"
            "\"ms\":%llu,\"state\":\"%s\",\"drops\":%u",
            node, seq++, (unsigned long long)ms, state, atomic_load(&drops));
+    if (local_ip.addr)
+        printf(",\"ip\":\"" IPSTR "\",\"udp\":%u", IP2STR(&local_ip), probes);
     if (m) {
         printf(",\"rssi\":%d,\"score\":%.4f,\"threshold\":%.4f,\"bands\":[",
                rssi, m->score, m->threshold);
@@ -96,7 +101,7 @@ void app_main(void) {
     assert(frames && links);
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
-    esp_netif_create_default_wifi_sta();
+    esp_netif_t *sta = esp_netif_create_default_wifi_sta();
     wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&init));
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
@@ -116,6 +121,12 @@ void app_main(void) {
     status("connecting");
     ESP_ERROR_CHECK(esp_wifi_connect());
 
+    int fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    struct sockaddr_in addr = {.sin_family = AF_INET, .sin_port = htons(49320)};
+    if (fd < 0 || bind(fd, (struct sockaddr *)&addr, sizeof addr) != 0) {
+        status("udp_error");
+        return;
+    }
     uint32_t gw;
     esp_ping_handle_t ping = NULL;
     wifi_ap_record_t ap = {0};
@@ -123,6 +134,8 @@ void app_main(void) {
     uint64_t report = 0;
     for (;;) {
         if (xQueueReceive(links, &gw, ping ? 0 : pdMS_TO_TICKS(1000))) {
+            local_ip.addr = 0;
+            probes = 0;
             if (ping) {
                 ESP_ERROR_CHECK(esp_wifi_set_csi(false));
                 esp_ping_stop(ping);
@@ -136,6 +149,9 @@ void app_main(void) {
                 continue;
             }
             m = (motion_t){0};
+            esp_netif_ip_info_t net;
+            ESP_ERROR_CHECK(esp_netif_get_ip_info(sta, &net));
+            local_ip = net.ip;
             xQueueReset(frames);
             ESP_ERROR_CHECK(esp_wifi_set_csi(true));
             ping = probe(gw);
@@ -143,6 +159,12 @@ void app_main(void) {
             report = now();
         }
         if (!ping) continue;
+        char packet[8];
+        for (int i = 0; i < 8; i++) {
+            int n = recv(fd, packet, sizeof packet, MSG_DONTWAIT);
+            if (n < 0) break;
+            if (n == 4 && !memcmp(packet, "CSI1", 4)) probes++;
+        }
         frame_t f;
         if (xQueueReceive(frames, &f, pdMS_TO_TICKS(100)) &&
             !memcmp(f.mac, ap.bssid, 6) && f.ms >= m.last + 35 &&
