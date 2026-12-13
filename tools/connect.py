@@ -49,6 +49,7 @@ def command(ssid, password):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("port")
+    parser.add_argument("--web", action="store_true", help="Serve the live local 3D view")
     parser.add_argument("--probe-from", help="Local computer IPv4 on the board's /24")
     args = parser.parse_args()
     destination = {}
@@ -56,8 +57,28 @@ def main():
     if args.probe_from:
         threading.Thread(target=send_probes, args=(args.probe_from, stop, destination),
                          daemon=True).start()
-    with serial.Serial(args.port, 115200, timeout=1) as usb:
-        usb.dtr = usb.rts = False
+    dashboard = None
+    if args.web:
+        from dashboard import Dashboard
+        dashboard = Dashboard()
+        dashboard.start()
+    while True:
+        try:
+            read_usb(args, destination, dashboard)
+        except serial.SerialException as exc:
+            if not dashboard:
+                raise
+            destination.clear()
+            dashboard.publish({"state": "no_signal"})
+            print(f"\n{exc}. Retrying USB...", flush=True)
+            time.sleep(2)
+
+
+def read_usb(args, destination, dashboard):
+    usb = serial.Serial(None, 115200, timeout=1)
+    usb.dtr = usb.rts = False
+    usb.port = args.port
+    with usb:
         print("Waiting for setup. Press EN if the board is already connected.")
         packet = None
         sent = 0
@@ -70,7 +91,9 @@ def main():
                 continue
             if not isinstance(row, dict) or row.get("v") != 1 or row.get("sensor") != "csi":
                 continue
-            state = row["state"]
+            if dashboard:
+                dashboard.publish(row)
+            state = row.get("state")
             if args.probe_from:
                 destination["ip"] = local_target(row.get("ip"), args.probe_from)
                 if state == "connected" and not destination["ip"]:

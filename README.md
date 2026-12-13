@@ -3,6 +3,35 @@
 One classic ESP32, one 2.4 GHz WPA2 router and a USB data cable.
 This measures changes along a radio link, not location or body shape.
 
+## Interstellar — live 3D view
+
+After flashing the node (see below), use Python 3.9+ and Node 22.12+
+with npm. Run from the repository root with the Python environment active:
+
+```sh
+python -m pip install pyserial 'aiohttp>=3.10,<4'
+npm --prefix web ci
+npm --prefix web run build
+python tools/connect.py /dev/cu.usbserial-A50285BI --web
+```
+
+Only one process should read USB. Stop any previous terminal viewer first.
+Open [127.0.0.1:8765](http://127.0.0.1:8765/) and keep the terminal running.
+If prompted, enter credentials in the terminal. The local server forwards
+only measurement fields to the browser. The ESP32 does not host the page.
+
+The eight regions of the disc respond to normalized frequency bands, not
+directions. Ice blue indicates quiet, an amber wave marks motion onset,
+and missing data dims the field. The dashed trace is the activation threshold.
+The art is animated even at rest. Use the status and chart for interpretation.
+
+Drag to orbit, scroll to zoom, **R** to reset, **D** for band history,
+**F** for fullscreen, **C** for clean cinema mode with camera rotation.
+Press Escape or double-click the scene to restore controls. Use the Mac
+screen recorder to capture the view. A WebGL 2 browser is required for 3D.
+
+Run Python tests with `python -m unittest discover -s tests`.
+
 ## Run
 
 Install Python 3 and PlatformIO Core. Replace the port below with the one
