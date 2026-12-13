@@ -1,0 +1,10 @@
+.pio/
+sdkconfig
+sdkconfig.esp32dev*
+*.bin
+.env*
+.venv/
+__pycache__/
+.motion-test
+web/node_modules/
+web/dist/

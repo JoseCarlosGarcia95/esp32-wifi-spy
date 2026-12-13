@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WiFi Vision · Interstellar</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main id="field" aria-label="Visualización artística 3D del canal WiFi"></main>
+  <div id="hud">
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(-32 24 24)">
+          <ellipse cx="24" cy="24" rx="23" ry="7"/><circle cx="24" cy="24" r="15"/>
+          <circle cx="24" cy="24" r="4" fill="currentColor"/></g></svg>
+        <div>WiFi Vision<small>INTERSTELLAR</small></div>
+      </div>
+      <nav>
+        <button id="science" aria-pressed="false" title="Datos CSI (D)" aria-label="Datos CSI">
+          <svg viewBox="0 0 24 24"><path d="M3 12h4l3-9 4 18 3-9h4"/></svg><span>Datos CSI</span>
+        </button>
+        <button id="reset" title="Restablecer vista (R)" aria-label="Restablecer vista"><svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6"/></svg></button>
+        <button id="cinema" title="Modo cine (C) · Esc para salir" aria-label="Modo cine"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 9h20M2 15h20"/></svg></button>
+        <button id="full" title="Pantalla completa (F)" aria-label="Pantalla completa"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+      </nav>
+    </header>
+    <aside hidden>
+      <div class="label">Espectrograma · 8 bandas</div>
+      <canvas id="heat" width="480" height="112"></canvas>
+      <div class="numbers">Umbral <b id="threshold">—</b> Descartes <b id="drops">—</b></div>
+      <p id="note"></p>
+    </aside>
+    <footer>
+      <section><div class="label"><i></i> ESP32 &nbsp;/&nbsp; WiFi CSI</div>
+        <h1 id="state" role="status">Conectando</h1>
+        <div class="numbers"><b id="rate">—</b> Hz <em></em><b id="signal">—</b> dBm</div>
+      </section>
+      <section class="trace">
+        <div class="label">Variación del canal <b id="score">—</b></div>
+        <canvas id="chart" width="720" height="112"></canvas>
+        <div class="axis"><span>−12 s</span><span>Ahora</span></div>
+      </section>
+    </footer>
+  </div>
+  <div id="message" hidden></div>
+  <script type="module" src="/main.js"></script>
+</body>
+</html>
